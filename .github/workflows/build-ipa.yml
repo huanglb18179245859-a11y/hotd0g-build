@@ -1,0 +1,44 @@
+name: build-unsigned-ipa
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build:
+    # macos-26 自带 Xcode 26，能识别本工程较新的 pbxproj 格式
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Show toolchain
+        run: xcodebuild -version
+
+      - name: Build (no code signing)
+        working-directory: poc
+        run: |
+          xcodebuild \
+            -project hotd0g.xcodeproj \
+            -scheme hotd0g \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build
+
+      - name: Package unsigned IPA
+        run: |
+          mkdir -p out/Payload
+          cp -R poc/build/Build/Products/Release-iphoneos/hotd0g.app out/Payload/
+          cd out
+          zip -qry hotd0g-unsigned.ipa Payload
+          ls -lh hotd0g-unsigned.ipa
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hotd0g-unsigned-ipa
+          path: out/hotd0g-unsigned.ipa
+          if-no-files-found: error
